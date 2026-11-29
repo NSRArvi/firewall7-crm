@@ -18,13 +18,22 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const [theme, setTheme] = useState<Theme>("light");
 
   useEffect(() => {
+    const mq = window.matchMedia("(prefers-color-scheme: dark)");
+    const apply = (next: Theme) => {
+      setTheme(next);
+      document.documentElement.classList.toggle("dark", next === "dark");
+    };
+
     const stored = localStorage.getItem("firewall7-theme") as Theme | null;
-    const prefersDark = window.matchMedia(
-      "(prefers-color-scheme: dark)"
-    ).matches;
-    const initial: Theme = stored ?? (prefersDark ? "dark" : "light");
-    setTheme(initial);
-    document.documentElement.classList.toggle("dark", initial === "dark");
+    apply(stored ?? (mq.matches ? "dark" : "light"));
+
+    const handleChange = (e: MediaQueryListEvent) => {
+      if (!localStorage.getItem("firewall7-theme")) {
+        apply(e.matches ? "dark" : "light");
+      }
+    };
+    mq.addEventListener("change", handleChange);
+    return () => mq.removeEventListener("change", handleChange);
   }, []);
 
   const toggleTheme = () => {

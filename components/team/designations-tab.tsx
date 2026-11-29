@@ -2,9 +2,10 @@
 
 import React, { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Trash2 } from "lucide-react";
+import { Briefcase, Trash2 } from "lucide-react";
 import { useToast } from "@/components/providers/toast-provider";
 import { ConfirmDeleteModal } from "@/components/ui/confirm-delete-modal";
+import { RowIconAction, TableFooter } from "@/components/ui/table-badges";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import {
@@ -71,44 +72,80 @@ export function DesignationsTab({
 
   return (
     <>
-      <div className="liquid-glass rounded p-5">
+      <div>
         {isLoading ? (
-          <p className="text-sm text-slate-500 py-8 text-center">
+          <p className="text-xs text-slate-500 py-14 text-center">
             Loading designations...
           </p>
         ) : designations.length === 0 ? (
-          <p className="text-sm text-slate-500 py-8 text-center">
+          <p className="text-xs text-slate-500 py-14 text-center">
             No designations yet. Add your first designation.
           </p>
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-            {designations.map((d) => (
-              <div
-                key={d.id}
-                className="flex items-center justify-between p-4 rounded bg-white/50 dark:bg-slate-800/40 border border-white/40 dark:border-white/10"
-              >
-                <div>
-                  <p className="font-semibold text-sm text-slate-900 dark:text-white">
-                    {d.title}
-                  </p>
-                  {d.department && (
-                    <p className="text-xs text-slate-500 dark:text-slate-400">
-                      {d.department}
-                    </p>
-                  )}
-                </div>
-                {isAdmin && (
-                  <button
-                    onClick={() => setDeleteTarget(d)}
-                    className="p-1.5 rounded text-red-500 hover:bg-red-500/10 cursor-pointer"
-                    aria-label="Delete designation"
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </button>
-                )}
-              </div>
-            ))}
-          </div>
+          <>
+            <div
+              tabIndex={0}
+              role="region"
+              aria-label="Designations table"
+              className="crm-table-wrapper"
+            >
+              <table className="crm-table">
+                <thead>
+                  <tr>
+                    <th>Title</th>
+                    <th>Department</th>
+                    <th className="text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {designations.map((d) => (
+                    <tr key={d.id}>
+                      <td>
+                        <div className="flex items-center gap-2.5 whitespace-nowrap">
+                          <span
+                            aria-hidden="true"
+                            className="h-7 w-7 rounded bg-slate-100 dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700 text-slate-600 dark:text-slate-300 inline-flex items-center justify-center shrink-0"
+                          >
+                            <Briefcase className="h-3.5 w-3.5" />
+                          </span>
+                          <span className="font-semibold text-slate-900 dark:text-white">
+                            {d.title}
+                          </span>
+                        </div>
+                      </td>
+                      <td>
+                        {d.department ? (
+                          <span className="inline-flex px-2 py-0.5 rounded bg-slate-100/80 dark:bg-slate-800/80 text-slate-600 dark:text-slate-300 text-[11px] font-medium whitespace-nowrap">
+                            {d.department}
+                          </span>
+                        ) : (
+                          <span className="text-slate-400">—</span>
+                        )}
+                      </td>
+                      <td>
+                        <div className="flex items-center justify-end">
+                          {isAdmin && (
+                            <RowIconAction
+                              label={`Delete ${d.title}`}
+                              danger
+                              onClick={() => setDeleteTarget(d)}
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </RowIconAction>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <TableFooter
+              showing={designations.length}
+              total={designations.length}
+              noun="designations"
+            />
+          </>
         )}
       </div>
 

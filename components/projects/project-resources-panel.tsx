@@ -41,7 +41,7 @@ export function ProjectResourcesPanel({
   return (
     <div className="space-y-4">
       {/* Project Info */}
-      <div className="liquid-glass rounded p-5 space-y-3">
+      <div className="crm-surface rounded p-5 space-y-3">
         <h2 className="font-semibold text-sm text-slate-900 dark:text-white">
           Project Info
         </h2>
@@ -80,7 +80,7 @@ export function ProjectResourcesPanel({
       </div>
 
       {/* Documents */}
-      <div className="liquid-glass rounded p-5 space-y-3">
+      <div className="crm-surface rounded p-5 space-y-3">
         <div className="flex items-center justify-between">
           <h2 className="font-semibold text-sm text-slate-900 dark:text-white">
             Documents ({documents.length})
@@ -148,7 +148,7 @@ export function ProjectResourcesPanel({
       </div>
 
       {/* Links */}
-      <div className="liquid-glass rounded p-5 space-y-3">
+      <div className="crm-surface rounded p-5 space-y-3">
         <h2 className="font-semibold text-sm text-slate-900 dark:text-white">
           Links ({links.length})
         </h2>

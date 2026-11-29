@@ -14,16 +14,16 @@ import { usePermissions } from "@/hooks/use-permissions";
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { ConfirmDeleteModal } from "@/components/ui/confirm-delete-modal";
+import {
+  AvatarBadge,
+  RowIconAction,
+  StatusPillSelect,
+  TableFooter,
+  type StatusOption,
+} from "@/components/ui/table-badges";
 import { CreateProjectDialog } from "./create-project-dialog";
-import { Calendar, Plus, Search, Trash2, User } from "lucide-react";
+import { ArrowUpRight, Calendar, Plus, Search, Trash2 } from "lucide-react";
 
 const STATUS_FILTERS: { label: string; value: string }[] = [
   { label: "All", value: "all" },
@@ -33,6 +33,40 @@ const STATUS_FILTERS: { label: string; value: string }[] = [
   { label: "Completed", value: "completed" },
   { label: "On Hold", value: "on_hold" },
 ];
+
+const PROJECT_STATUS_OPTIONS: StatusOption[] = [
+  { value: "planning", label: "Planning", tone: "neutral" },
+  { value: "in_progress", label: "In Progress", tone: "orange" },
+  { value: "review", label: "Review", tone: "blue" },
+  { value: "completed", label: "Completed", tone: "emerald" },
+  { value: "on_hold", label: "On Hold", tone: "amber" },
+];
+
+function SegmentedProgress({ done, total }: { done: number; total: number }) {
+  const segments = 10;
+  const filled = total > 0 ? Math.round((done / total) * segments) : 0;
+  return (
+    <div className="flex items-center gap-2">
+      <div className="flex items-center gap-0.5" aria-hidden="true">
+        {Array.from({ length: segments }).map((_, i) => (
+          <span
+            key={i}
+            className={`h-3 w-1 rounded-[1px] ${
+              i < filled
+                ? filled >= 8
+                  ? "bg-emerald-500"
+                  : "bg-[#f97316]"
+                : "bg-slate-200 dark:bg-slate-700"
+            }`}
+          />
+        ))}
+      </div>
+      <span className="px-1.5 py-0.5 rounded border border-slate-200 dark:border-slate-700 text-[10px] font-semibold text-slate-600 dark:text-slate-300 tabular-nums">
+        {done}/{total}
+      </span>
+    </div>
+  );
+}
 
 export function ProjectsClient() {
   const { can } = usePermissions();
@@ -45,6 +79,7 @@ export function ProjectsClient() {
   const [showCreate, setShowCreate] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<Project | null>(null);
 
+  const { data: allProjects = [] } = useProjects("all");
   const { data: projects = [], isLoading, error } = useProjects(statusFilter);
   const updateProject = useUpdateProject();
   const deleteProject = useDeleteProject();
@@ -69,164 +104,226 @@ export function ProjectsClient() {
     );
   });
 
+  const inProgressCount = allProjects.filter(
+    (p) => p.status === "in_progress"
+  ).length;
+  const reviewCount = allProjects.filter((p) => p.status === "review").length;
+  const completedCount = allProjects.filter(
+    (p) => p.status === "completed"
+  ).length;
+
   return (
-    <CrmShell>
-      <div className="space-y-5">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div>
-            <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
-              Projects & Tasks
-            </h1>
-            <p className="text-sm text-slate-500 dark:text-slate-400">
-              Assign client projects, track deadlines, and manage team tasks.
-            </p>
-          </div>
-          {canCreate && (
-            <Button onClick={() => setShowCreate(true)}>
-              <Plus className="h-4 w-4" />
-              <span>New Project</span>
-            </Button>
-          )}
+    <CrmShell
+      title="Projects"
+      count={allProjects.length}
+      fullBleed
+      headerActions={
+        canCreate ? (
+          <Button onClick={() => setShowCreate(true)}>
+            <Plus className="h-3.5 w-3.5" />
+            <span>New Project</span>
+          </Button>
+        ) : undefined
+      }
+    >
+      {/* Top Metric Strip */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-slate-200/80 dark:divide-slate-800 border-b border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-950">
+        <div className="px-5 py-4">
+          <p className="text-xs text-slate-500">Total Projects</p>
+          <p className="text-2xl font-bold text-slate-900 dark:text-white mt-1 tabular-nums">
+            {allProjects.length}
+          </p>
         </div>
-
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-          <div className="flex flex-wrap gap-2">
-            {STATUS_FILTERS.map((f) => (
-              <button
-                key={f.value}
-                onClick={() => setStatusFilter(f.value)}
-                className={`px-3.5 py-1.5 rounded text-xs font-medium transition-all cursor-pointer ${
-                  statusFilter === f.value
-                    ? "bg-[#f97316] text-white shadow-sm shadow-orange-500/25"
-                    : "liquid-glass-pill text-slate-700 dark:text-slate-200"
-                }`}
-              >
-                {f.label}
-              </button>
-            ))}
-          </div>
-
-          <div className="relative w-full md:w-64">
-            <Search className="h-4 w-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-            <Input
-              placeholder="Search projects..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="pl-9 h-9 text-xs"
-            />
-          </div>
+        <div className="px-5 py-4">
+          <p className="text-xs text-slate-500">In Progress</p>
+          <p className="text-2xl font-bold text-[#ea580c] dark:text-orange-400 mt-1 tabular-nums">
+            {inProgressCount}
+          </p>
         </div>
+        <div className="px-5 py-4">
+          <p className="text-xs text-slate-500">In Review</p>
+          <p className="text-2xl font-bold text-blue-600 dark:text-blue-400 mt-1 tabular-nums">
+            {reviewCount}
+          </p>
+        </div>
+        <div className="px-5 py-4">
+          <p className="text-xs text-slate-500">Completed</p>
+          <p className="text-2xl font-bold text-emerald-600 dark:text-emerald-400 mt-1 tabular-nums">
+            {completedCount}
+          </p>
+        </div>
+      </div>
 
-        <div className="liquid-glass rounded p-5">
-          {isLoading ? (
-            <p className="text-sm text-slate-500 py-8 text-center">
-              Loading projects...
-            </p>
-          ) : error ? (
-            <p className="text-sm text-red-500 py-8 text-center">
-              Could not load projects. Make sure you ran{" "}
-              <code className="font-mono">0010_projects_tasks_rls.sql</code>.
-            </p>
-          ) : filtered.length === 0 ? (
-            <p className="text-sm text-slate-500 py-8 text-center">
-              No projects found.
-            </p>
-          ) : (
-            <div className="space-y-3">
-              {filtered.map((p) => {
-                const totalTasks = p.tasks?.length ?? 0;
-                const doneTasks =
-                  p.tasks?.filter((t) => t.status === "done").length ?? 0;
+      {/* Underline Status Tabs */}
+      <div
+        role="tablist"
+        aria-label="Filter projects by status"
+        className="crm-tablist px-4 sm:px-6 bg-white dark:bg-slate-950"
+      >
+        {STATUS_FILTERS.map((f) => (
+          <button
+            key={f.value}
+            type="button"
+            role="tab"
+            aria-selected={statusFilter === f.value}
+            onClick={() => setStatusFilter(f.value)}
+            className="crm-tab"
+          >
+            {f.label}
+          </button>
+        ))}
+      </div>
 
-                return (
-                  <div
-                    key={p.id}
-                    className="flex flex-col md:flex-row md:items-center justify-between gap-3 p-4 rounded bg-white/50 dark:bg-slate-800/40 border border-white/40 dark:border-white/10"
-                  >
-                    <Link
-                      href={`/projects/${p.id}`}
-                      className="space-y-1 flex-1 block"
-                    >
-                      <div className="flex flex-wrap items-center gap-2">
-                        <p className="font-semibold text-sm text-slate-900 dark:text-white hover:text-[#f97316]">
-                          {p.name}
-                        </p>
-                        <span className="text-xs text-slate-500">
-                          · {p.client?.company_name ?? "Client"}
+      {/* Toolbar */}
+      <div className="px-4 sm:px-6 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-950">
+        <div className="relative w-full sm:w-72">
+          <Search className="h-3.5 w-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+          <Input
+            placeholder="Search projects or clients..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="pl-8 h-8 text-xs bg-slate-50 dark:bg-slate-900"
+          />
+        </div>
+        {canCreate && (
+          <Button variant="soft" size="sm" onClick={() => setShowCreate(true)}>
+            <Plus className="h-3.5 w-3.5" />
+            <span>Add Project</span>
+          </Button>
+        )}
+      </div>
+
+      {/* Table */}
+      {isLoading ? (
+        <p className="text-xs text-slate-500 py-14 text-center">
+          Loading projects...
+        </p>
+      ) : error ? (
+        <p className="text-xs text-red-500 py-14 text-center">
+          Could not load projects. Make sure you ran{" "}
+          <code className="font-mono">0010_projects_tasks_rls.sql</code>.
+        </p>
+      ) : filtered.length === 0 ? (
+        <p className="text-xs text-slate-500 py-14 text-center">
+          No projects found.
+        </p>
+      ) : (
+        <>
+          <div
+            tabIndex={0}
+            role="region"
+            aria-label="Projects table"
+            className="crm-table-wrapper"
+          >
+            <table className="crm-table">
+              <thead>
+                <tr>
+                  <th>Project</th>
+                  <th>Client</th>
+                  <th>Manager</th>
+                  <th>Progress</th>
+                  <th>Deadline</th>
+                  <th>Status</th>
+                  <th className="text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filtered.map((p) => {
+                  const totalTasks = p.tasks?.length ?? 0;
+                  const doneTasks =
+                    p.tasks?.filter((t) => t.status === "done").length ?? 0;
+
+                  return (
+                    <tr key={p.id}>
+                      <td>
+                        <Link
+                          href={`/projects/${p.id}`}
+                          className="inline-flex items-center gap-2.5 group min-w-0 max-w-[240px]"
+                        >
+                          <AvatarBadge name={p.name} />
+                          <span className="crm-cell-truncate font-semibold text-slate-900 dark:text-white group-hover:text-[#f97316] transition-colors">
+                            {p.name}
+                          </span>
+                        </Link>
+                      </td>
+                      <td className="text-slate-700 dark:text-slate-300 font-medium">
+                        <span className="crm-cell-truncate max-w-[180px]">
+                          {p.client?.company_name ?? "Client"}
                         </span>
-                      </div>
-                      <div className="flex flex-wrap items-center gap-3 text-xs text-slate-500 dark:text-slate-400">
-                        {p.manager?.full_name && (
-                          <span className="inline-flex items-center gap-1">
-                            <User className="h-3.5 w-3.5" />
-                            {p.manager.full_name}
+                      </td>
+                      <td>
+                        {p.manager?.full_name ? (
+                          <div className="inline-flex items-center gap-2 min-w-0 max-w-[160px]">
+                            <AvatarBadge name={p.manager.full_name} size="sm" />
+                            <span className="crm-cell-truncate text-slate-700 dark:text-slate-300 font-medium">
+                              {p.manager.full_name}
+                            </span>
+                          </div>
+                        ) : (
+                          <span className="text-xs text-slate-400">
+                            Unassigned
                           </span>
                         )}
-                        {p.deadline && (
-                          <span className="inline-flex items-center gap-1 text-[#f97316]">
-                            <Calendar className="h-3.5 w-3.5" />
-                            Due {p.deadline}
+                      </td>
+                      <td>
+                        <SegmentedProgress done={doneTasks} total={totalTasks} />
+                      </td>
+                      <td className="whitespace-nowrap tabular-nums">
+                        {p.deadline ? (
+                          <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-orange-50/90 dark:bg-orange-500/15 text-[#ea580c] dark:text-orange-400 text-[11px] font-medium">
+                            <Calendar className="h-3 w-3 shrink-0" />
+                            <span>{p.deadline}</span>
                           </span>
+                        ) : (
+                          <span className="text-slate-400">—</span>
                         )}
-                        <span>
-                          Tasks: {doneTasks}/{totalTasks} done
-                        </span>
-                      </div>
-                    </Link>
-
-                    <div className="flex flex-wrap items-center gap-2">
-                      {canEdit ? (
-                        <Select
+                      </td>
+                      <td>
+                        <StatusPillSelect
                           value={p.status}
-                          onValueChange={(val) =>
+                          options={PROJECT_STATUS_OPTIONS}
+                          canEdit={canEdit}
+                          onChange={(val) =>
                             updateProject.mutate({
                               id: p.id,
                               status: val as ProjectStatus,
                             })
                           }
-                        >
-                          <SelectTrigger className="w-[130px]">
-                            <SelectValue />
-                          </SelectTrigger>
-                          <SelectContent>
-                            {STATUS_FILTERS.filter(
-                              (s) => s.value !== "all"
-                            ).map((s) => (
-                              <SelectItem key={s.value} value={s.value}>
-                                {s.label}
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-                      ) : (
-                        <span className="px-3 py-1 rounded text-xs font-semibold bg-[#f97316]/15 text-[#f97316] capitalize">
-                          {p.status.replace("_", " ")}
-                        </span>
-                      )}
-
-                      <Link href={`/projects/${p.id}`}>
-                        <Button variant="outline" size="sm">
-                          Open Board
-                        </Button>
-                      </Link>
-
-                      {canDelete && (
-                        <button
-                          onClick={() => setDeleteTarget(p)}
-                          className="p-1.5 rounded text-red-500 hover:bg-red-500/10 cursor-pointer"
-                          aria-label="Delete project"
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </div>
-      </div>
+                        />
+                      </td>
+                      <td>
+                        <div className="flex items-center justify-end gap-1">
+                          <Link
+                            href={`/projects/${p.id}`}
+                            className="inline-flex items-center gap-1 h-7 px-2 rounded text-xs font-medium text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                          >
+                            <span>Board</span>
+                            <ArrowUpRight className="h-3.5 w-3.5" />
+                          </Link>
+                          {canDelete && (
+                            <RowIconAction
+                              label={`Delete ${p.name}`}
+                              danger
+                              onClick={() => setDeleteTarget(p)}
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </RowIconAction>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+          <TableFooter
+            showing={filtered.length}
+            total={allProjects.length}
+            noun="projects"
+          />
+        </>
+      )}
 
       <CreateProjectDialog
         open={showCreate}

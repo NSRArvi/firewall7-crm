@@ -33,7 +33,21 @@ export function ClientDetailPage({ clientId }: { clientId: string }) {
   const [isEditing, setIsEditing] = useState(false);
 
   return (
-    <CrmShell>
+    <CrmShell
+      title={client?.company_name ?? "Client Profile"}
+      headerActions={
+        canEdit && tab === "profile" && !isEditing && client ? (
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setIsEditing(true)}
+          >
+            <Pencil className="h-3.5 w-3.5" />
+            <span>Edit Profile</span>
+          </Button>
+        ) : undefined
+      }
+    >
       <div className="space-y-5">
         <Link
           href="/clients"
@@ -44,23 +58,23 @@ export function ClientDetailPage({ clientId }: { clientId: string }) {
         </Link>
 
         {isLoading ? (
-          <div className="liquid-glass rounded p-8 text-center text-sm text-slate-500">
+          <div className="crm-surface rounded p-8 text-center text-sm text-slate-500">
             Loading client profile...
           </div>
         ) : error || !client ? (
-          <div className="liquid-glass rounded p-8 text-center text-sm text-red-500">
+          <div className="crm-surface rounded p-8 text-center text-sm text-red-500">
             Client not found.
           </div>
         ) : (
-          <>
-            <div className="liquid-glass rounded p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="crm-surface rounded overflow-hidden">
+            <div className="p-5 border-b border-slate-200/80 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div className="space-y-1.5">
                 <div className="flex flex-wrap items-center gap-2">
-                  <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
+                  <h2 className="text-xl font-bold tracking-tight text-slate-900 dark:text-white">
                     {client.company_name}
-                  </h1>
+                  </h2>
                   {client.industry && (
-                    <span className="px-2 py-0.5 rounded text-[11px] font-medium bg-[#f97316]/15 text-[#f97316]">
+                    <span className="px-2 py-0.5 rounded border border-orange-200/80 dark:border-orange-500/30 text-[11px] font-medium bg-orange-50 dark:bg-orange-500/15 text-[#ea580c] dark:text-orange-400">
                       {client.industry}
                     </span>
                   )}
@@ -83,20 +97,13 @@ export function ClientDetailPage({ clientId }: { clientId: string }) {
                   )}
                 </div>
               </div>
-
-              {canEdit && tab === "profile" && !isEditing && (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setIsEditing(true)}
-                >
-                  <Pencil className="h-3.5 w-3.5" />
-                  <span>Edit Profile</span>
-                </Button>
-              )}
             </div>
 
-            <div className="flex flex-wrap gap-2">
+            <div
+              role="tablist"
+              aria-label="Client details tabs"
+              className="crm-tablist px-5"
+            >
               {(
                 [
                   { key: "profile", label: "Profile", icon: Building2 },
@@ -109,12 +116,11 @@ export function ClientDetailPage({ clientId }: { clientId: string }) {
                 return (
                   <button
                     key={t.key}
+                    type="button"
+                    role="tab"
+                    aria-selected={tab === t.key}
                     onClick={() => setTab(t.key)}
-                    className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded text-xs font-semibold cursor-pointer transition-colors ${
-                      tab === t.key
-                        ? "bg-[#f97316] text-white shadow-sm shadow-orange-500/25"
-                        : "liquid-glass-pill text-slate-700 dark:text-slate-200"
-                    }`}
+                    className="crm-tab inline-flex items-center gap-1.5"
                   >
                     <Icon className="h-3.5 w-3.5" />
                     <span>{t.label}</span>
@@ -123,7 +129,7 @@ export function ClientDetailPage({ clientId }: { clientId: string }) {
               })}
             </div>
 
-            <div className="liquid-glass rounded p-5">
+            <div className="p-5">
               {tab === "profile" && (
                 <ClientProfileTab
                   client={client}
@@ -143,7 +149,7 @@ export function ClientDetailPage({ clientId }: { clientId: string }) {
               )}
               {tab === "history" && <ClientHistoryTab clientId={client.id} />}
             </div>
-          </>
+          </div>
         )}
       </div>
     </CrmShell>

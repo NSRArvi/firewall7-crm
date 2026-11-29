@@ -12,14 +12,14 @@ import {
 import { usePermissions } from "@/hooks/use-permissions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { ConfirmDeleteModal } from "@/components/ui/confirm-delete-modal";
+import {
+  AvatarBadge,
+  RowIconAction,
+  StatusPillSelect,
+  TableFooter,
+  type StatusOption,
+} from "@/components/ui/table-badges";
 import { CreateInvoiceDialog } from "./create-invoice-dialog";
 import { RecordPaymentDialog } from "./record-payment-dialog";
 import { downloadInvoicePdf } from "@/lib/invoice-pdf";
@@ -34,6 +34,14 @@ const STATUS_FILTERS: { label: string; value: string }[] = [
   { label: "Cancelled", value: "cancelled" },
 ];
 
+const INVOICE_STATUS_OPTIONS: StatusOption[] = [
+  { value: "unpaid", label: "Unpaid", tone: "amber" },
+  { value: "partially_paid", label: "Partially Paid", tone: "orange" },
+  { value: "paid", label: "Paid", tone: "emerald" },
+  { value: "overdue", label: "Overdue", tone: "red" },
+  { value: "cancelled", label: "Cancelled", tone: "neutral" },
+];
+
 export function InvoicesClient() {
   const { can } = usePermissions();
   const canCreate = can("invoices", "create");
@@ -46,6 +54,7 @@ export function InvoicesClient() {
   const [paymentTarget, setPaymentTarget] = useState<Invoice | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Invoice | null>(null);
 
+  const { data: allInvoices = [] } = useInvoices("all");
   const { data: invoices = [], isLoading, error } = useInvoices(statusFilter);
   const updateStatus = useUpdateInvoiceStatus();
   const deleteInvoice = useDeleteInvoice();
@@ -61,185 +70,275 @@ export function InvoicesClient() {
     );
   });
 
+  const totalInvoiced = allInvoices
+    .filter((i) => i.status !== "cancelled")
+    .reduce((sum, i) => sum + Number(i.total || 0), 0);
+  const totalCollected = allInvoices.reduce(
+    (sum, i) => sum + Number(i.amount_paid || 0),
+    0
+  );
+  const totalOutstanding = allInvoices
+    .filter((i) => i.status !== "paid" && i.status !== "cancelled")
+    .reduce(
+      (sum, i) => sum + Math.max(0, Number(i.total) - Number(i.amount_paid || 0)),
+      0
+    );
+  const overdueCount = allInvoices.filter(
+    (i) =>
+      i.status !== "paid" &&
+      i.status !== "cancelled" &&
+      (i.status === "overdue" || i.due_date < today)
+  ).length;
+
   return (
-    <CrmShell>
-      <div className="space-y-5">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div>
-            <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
-              Invoices & Payments
-            </h1>
-            <p className="text-sm text-slate-500 dark:text-slate-400">
-              Generate client invoices, track payments, monitor overdue balances, and export PDFs.
-            </p>
-          </div>
-          {canCreate && (
-            <Button onClick={() => setShowCreate(true)}>
-              <Plus className="h-4 w-4" />
-              <span>New Invoice</span>
-            </Button>
-          )}
+    <CrmShell
+      title="Invoices"
+      count={allInvoices.length}
+      fullBleed
+      headerActions={
+        canCreate ? (
+          <Button onClick={() => setShowCreate(true)}>
+            <Plus className="h-3.5 w-3.5" />
+            <span>New Invoice</span>
+          </Button>
+        ) : undefined
+      }
+    >
+      {/* Metric Strip */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-slate-200/80 dark:divide-slate-800 border-b border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-950">
+        <div className="px-5 py-4">
+          <p className="text-xs text-slate-500">Total Invoiced</p>
+          <p className="text-2xl font-bold text-slate-900 dark:text-white mt-1 tabular-nums">
+            ${totalInvoiced.toLocaleString()}
+          </p>
         </div>
-
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-          <div className="flex flex-wrap gap-2">
-            {STATUS_FILTERS.map((f) => (
-              <button
-                key={f.value}
-                onClick={() => setStatusFilter(f.value)}
-                className={`px-3.5 py-1.5 rounded text-xs font-medium transition-all cursor-pointer ${
-                  statusFilter === f.value
-                    ? "bg-[#f97316] text-white shadow-sm shadow-orange-500/25"
-                    : "liquid-glass-pill text-slate-700 dark:text-slate-200"
-                }`}
-              >
-                {f.label}
-              </button>
-            ))}
-          </div>
-
-          <div className="relative w-full md:w-64">
-            <Search className="h-4 w-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-            <Input
-              placeholder="Search invoices..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="pl-9 h-9 text-xs"
-            />
-          </div>
+        <div className="px-5 py-4">
+          <p className="text-xs text-slate-500">Collected</p>
+          <p className="text-2xl font-bold text-emerald-600 dark:text-emerald-400 mt-1 tabular-nums">
+            ${totalCollected.toLocaleString()}
+          </p>
         </div>
+        <div className="px-5 py-4">
+          <p className="text-xs text-slate-500">Outstanding</p>
+          <p className="text-2xl font-bold text-[#ea580c] dark:text-orange-400 mt-1 tabular-nums">
+            ${totalOutstanding.toLocaleString()}
+          </p>
+        </div>
+        <div className="px-5 py-4">
+          <p className="text-xs text-slate-500">Overdue Invoices</p>
+          <p
+            className={`text-2xl font-bold mt-1 tabular-nums ${
+              overdueCount > 0
+                ? "text-red-600 dark:text-red-400"
+                : "text-slate-900 dark:text-white"
+            }`}
+          >
+            {overdueCount}
+          </p>
+        </div>
+      </div>
 
-        <div className="liquid-glass rounded p-5">
-          {isLoading ? (
-            <p className="text-sm text-slate-500 py-8 text-center">
-              Loading invoices...
-            </p>
-          ) : error ? (
-            <p className="text-sm text-red-500 py-8 text-center">
-              Could not load invoices. Make sure you ran{" "}
-              <code className="font-mono">0009_invoices_payments_rls.sql</code>.
-            </p>
-          ) : filtered.length === 0 ? (
-            <p className="text-sm text-slate-500 py-8 text-center">
-              No invoices found.
-            </p>
-          ) : (
-            <div className="space-y-3">
-              {filtered.map((inv) => {
-                const isPastDue =
-                  inv.due_date < today &&
-                  inv.status !== "paid" &&
-                  inv.status !== "cancelled";
-                const balance = Math.max(
-                  0,
-                  Number(inv.total) - Number(inv.amount_paid)
-                );
+      {/* Underline Status Tabs */}
+      <div
+        role="tablist"
+        aria-label="Filter invoices by status"
+        className="crm-tablist px-4 sm:px-6 bg-white dark:bg-slate-950"
+      >
+        {STATUS_FILTERS.map((f) => (
+          <button
+            key={f.value}
+            type="button"
+            role="tab"
+            aria-selected={statusFilter === f.value}
+            onClick={() => setStatusFilter(f.value)}
+            className="crm-tab"
+          >
+            {f.label}
+          </button>
+        ))}
+      </div>
 
-                return (
-                  <div
-                    key={inv.id}
-                    className="flex flex-col md:flex-row md:items-center justify-between gap-3 p-4 rounded bg-white/50 dark:bg-slate-800/40 border border-white/40 dark:border-white/10"
-                  >
-                    <div className="space-y-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <p className="font-semibold text-sm text-slate-900 dark:text-white">
-                          {inv.invoice_number}
-                        </p>
-                        <span className="text-xs text-slate-500">
-                          · {inv.client?.company_name ?? "Client"}
-                        </span>
-                        {inv.status === "partially_paid" && (
-                          <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-amber-500/15 text-amber-600 dark:text-amber-400">
-                            Paid ${Number(inv.amount_paid).toLocaleString()} of $
-                            {Number(inv.total).toLocaleString()}
+      {/* Toolbar */}
+      <div className="px-4 sm:px-6 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-950">
+        <div className="relative w-full sm:w-72">
+          <Search className="h-3.5 w-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+          <Input
+            placeholder="Search invoice number or client..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="pl-8 h-8 text-xs bg-slate-50 dark:bg-slate-900"
+          />
+        </div>
+        {canCreate && (
+          <Button variant="soft" size="sm" onClick={() => setShowCreate(true)}>
+            <Plus className="h-3.5 w-3.5" />
+            <span>Create Invoice</span>
+          </Button>
+        )}
+      </div>
+
+      {/* Table */}
+      {isLoading ? (
+        <p className="text-xs text-slate-500 py-14 text-center">
+          Loading invoices...
+        </p>
+      ) : error ? (
+        <p className="text-xs text-red-500 py-14 text-center">
+          Could not load invoices. Make sure you ran{" "}
+          <code className="font-mono">0009_invoices_payments_rls.sql</code>.
+        </p>
+      ) : filtered.length === 0 ? (
+        <p className="text-xs text-slate-500 py-14 text-center">
+          No invoices found.
+        </p>
+      ) : (
+        <>
+          <div
+            tabIndex={0}
+            role="region"
+            aria-label="Invoices table"
+            className="crm-table-wrapper"
+          >
+            <table className="crm-table">
+              <thead>
+                <tr>
+                  <th>Invoice #</th>
+                  <th>Client</th>
+                  <th>Total</th>
+                  <th>Paid / Balance</th>
+                  <th>Due Date</th>
+                  <th>Status</th>
+                  <th className="text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filtered.map((inv) => {
+                  const isPastDue =
+                    inv.due_date < today &&
+                    inv.status !== "paid" &&
+                    inv.status !== "cancelled";
+                  const totalNum = Number(inv.total || 0);
+                  const paidNum = Number(inv.amount_paid || 0);
+                  const balance = Math.max(0, totalNum - paidNum);
+                  const pct =
+                    totalNum > 0
+                      ? Math.min(100, Math.round((paidNum / totalNum) * 100))
+                      : 0;
+                  const clientName = inv.client?.company_name ?? "Client";
+
+                  return (
+                    <tr key={inv.id}>
+                      <td>
+                        <div className="flex items-center gap-2 whitespace-nowrap">
+                          <span className="font-mono text-xs font-semibold px-2 py-0.5 rounded bg-slate-100/90 dark:bg-slate-800/80 text-slate-800 dark:text-slate-200">
+                            {inv.invoice_number}
                           </span>
-                        )}
-                        {isPastDue && (
-                          <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-red-500/15 text-red-600">
-                            Overdue
+                          {isPastDue && (
+                            <span className="px-1.5 py-0.5 rounded border border-red-200/80 dark:border-red-500/30 text-[10px] font-semibold bg-red-50 dark:bg-red-500/15 text-red-600 dark:text-red-400">
+                              Overdue
+                            </span>
+                          )}
+                        </div>
+                      </td>
+                      <td>
+                        <div className="inline-flex items-center gap-2.5 min-w-0 max-w-[220px]">
+                          <AvatarBadge name={clientName} size="sm" />
+                          <span className="crm-cell-truncate font-medium text-slate-800 dark:text-slate-200">
+                            {clientName}
                           </span>
-                        )}
-                      </div>
-                      <p className="text-xs text-slate-500 dark:text-slate-400">
-                        Total:{" "}
-                        <span className="font-semibold text-slate-900 dark:text-white">
-                          ${Number(inv.total).toLocaleString()}
-                        </span>{" "}
-                        · Paid: ${Number(inv.amount_paid).toLocaleString()} · Due:{" "}
-                        <span className="font-semibold text-[#f97316]">
-                          ${balance.toLocaleString()}
-                        </span>{" "}
-                        · Due {inv.due_date}
-                      </p>
-                    </div>
-
-                    <div className="flex flex-wrap items-center gap-2">
-                      {canEdit ? (
-                        <Select
+                        </div>
+                      </td>
+                      <td className="font-semibold text-slate-900 dark:text-white tabular-nums whitespace-nowrap">
+                        ${totalNum.toLocaleString()}
+                      </td>
+                      <td className="whitespace-nowrap">
+                        <div className="w-36 space-y-1">
+                          <div className="flex items-center justify-between text-[11px] tabular-nums">
+                            <span className="font-semibold text-emerald-600 dark:text-emerald-400">
+                              ${paidNum.toLocaleString()} paid
+                            </span>
+                            {balance > 0 ? (
+                              <span className="font-medium text-[#ea580c] dark:text-orange-400">
+                                ${balance.toLocaleString()} due
+                              </span>
+                            ) : (
+                              <span className="text-slate-400 font-medium">
+                                Settled
+                              </span>
+                            )}
+                          </div>
+                          <div className="h-1.5 w-full rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                            <div
+                              className={`h-full rounded-full transition-all ${
+                                pct >= 100
+                                  ? "bg-emerald-500"
+                                  : pct > 0
+                                    ? "bg-[#f97316]"
+                                    : "bg-slate-300 dark:bg-slate-700"
+                              }`}
+                              style={{ width: `${pct}%` }}
+                            />
+                          </div>
+                        </div>
+                      </td>
+                      <td className="text-slate-500 dark:text-slate-400 whitespace-nowrap tabular-nums">
+                        {inv.due_date}
+                      </td>
+                      <td>
+                        <StatusPillSelect
                           value={inv.status}
-                          onValueChange={(val) =>
+                          options={INVOICE_STATUS_OPTIONS}
+                          canEdit={canEdit}
+                          onChange={(val) =>
                             updateStatus.mutate({
                               id: inv.id,
                               status: val as InvoiceStatus,
                             })
                           }
-                        >
-                          <SelectTrigger className="w-[135px]">
-                            <SelectValue />
-                          </SelectTrigger>
-                          <SelectContent>
-                            {STATUS_FILTERS.filter((s) => s.value !== "all").map(
-                              (s) => (
-                                <SelectItem key={s.value} value={s.value}>
-                                  {s.label}
-                                </SelectItem>
-                              )
-                            )}
-                          </SelectContent>
-                        </Select>
-                      ) : (
-                        <span className="px-3 py-1 rounded text-xs font-semibold bg-[#f97316]/15 text-[#f97316] capitalize">
-                          {inv.status.replace("_", " ")}
-                        </span>
-                      )}
-
-                      {canEdit && inv.status !== "paid" && (
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() => setPaymentTarget(inv)}
-                        >
-                          <DollarSign className="h-3.5 w-3.5" />
-                          <span>Payment</span>
-                        </Button>
-                      )}
-
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => downloadInvoicePdf(inv)}
-                      >
-                        <FileDown className="h-3.5 w-3.5" />
-                        <span>PDF</span>
-                      </Button>
-
-                      {canDelete && (
-                        <button
-                          onClick={() => setDeleteTarget(inv)}
-                          className="p-1.5 rounded text-red-500 hover:bg-red-500/10 cursor-pointer"
-                          aria-label="Delete invoice"
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </div>
-      </div>
+                        />
+                      </td>
+                      <td>
+                        <div className="flex items-center justify-end gap-1">
+                          {canEdit && inv.status !== "paid" && (
+                            <Button
+                              variant="soft"
+                              size="sm"
+                              onClick={() => setPaymentTarget(inv)}
+                            >
+                              <DollarSign className="h-3.5 w-3.5" />
+                              <span>Payment</span>
+                            </Button>
+                          )}
+                          <RowIconAction
+                            label={`Download ${inv.invoice_number} PDF`}
+                            onClick={() => downloadInvoicePdf(inv)}
+                          >
+                            <FileDown className="h-3.5 w-3.5" />
+                          </RowIconAction>
+                          {canDelete && (
+                            <RowIconAction
+                              label={`Delete ${inv.invoice_number}`}
+                              danger
+                              onClick={() => setDeleteTarget(inv)}
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </RowIconAction>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+          <TableFooter
+            showing={filtered.length}
+            total={allInvoices.length}
+            noun="invoices"
+          />
+        </>
+      )}
 
       <CreateInvoiceDialog
         open={showCreate}

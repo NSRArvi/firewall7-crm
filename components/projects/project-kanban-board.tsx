@@ -69,7 +69,7 @@ export function ProjectKanbanBoard({
       {canEdit && (
         <form
           onSubmit={handleAddTask}
-          className="liquid-glass rounded p-4 grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-center"
+          className="crm-surface rounded p-4 grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-center"
         >
           <Input
             required
@@ -130,7 +130,7 @@ export function ProjectKanbanBoard({
                   setDraggedTaskId(null);
                 }
               }}
-              className="liquid-glass rounded p-4 space-y-3 min-h-[280px]"
+              className="crm-surface rounded p-4 space-y-3 min-h-[280px]"
             >
               <div className="flex items-center justify-between">
                 <span

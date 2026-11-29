@@ -123,6 +123,8 @@ export function useCreateInvoice() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: invoiceKeys.all });
+      queryClient.invalidateQueries({ queryKey: ["dashboard"] });
+      queryClient.invalidateQueries({ queryKey: ["reports"] });
       toast.success("Invoice created");
     },
     onError: (err: Error) => toast.error(err.message),
@@ -180,6 +182,8 @@ export function useRecordPayment() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: invoiceKeys.all });
+      queryClient.invalidateQueries({ queryKey: ["dashboard"] });
+      queryClient.invalidateQueries({ queryKey: ["reports"] });
       toast.success("Payment recorded");
     },
     onError: (err: Error) => toast.error(err.message),
@@ -208,6 +212,8 @@ export function useUpdateInvoiceStatus() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: invoiceKeys.all });
+      queryClient.invalidateQueries({ queryKey: ["dashboard"] });
+      queryClient.invalidateQueries({ queryKey: ["reports"] });
       toast.success("Invoice status updated");
     },
     onError: (err: Error) => toast.error(err.message),
@@ -226,6 +232,8 @@ export function useDeleteInvoice() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: invoiceKeys.all });
+      queryClient.invalidateQueries({ queryKey: ["dashboard"] });
+      queryClient.invalidateQueries({ queryKey: ["reports"] });
       toast.success("Invoice deleted");
     },
     onError: (err: Error) => toast.error(err.message),

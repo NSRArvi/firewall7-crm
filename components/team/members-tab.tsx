@@ -20,12 +20,24 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import {
+  AvatarBadge,
+  RowIconAction,
+  StatusPillSelect,
+  TableFooter,
+  type StatusOption,
+} from "@/components/ui/table-badges";
 import type {
   AccountStatus,
   DesignationRecord,
   RoleRecord,
   TeamMember,
 } from "./types";
+
+const MEMBER_STATUS_OPTIONS: StatusOption[] = [
+  { value: "active", label: "Active", tone: "emerald" },
+  { value: "inactive", label: "Inactive", tone: "neutral" },
+];
 
 interface MembersTabProps {
   members: TeamMember[];
@@ -160,133 +172,166 @@ export function MembersTab({
 
   return (
     <>
-      <div className="liquid-glass rounded p-5">
+      <div>
         {isLoading ? (
-          <p className="text-sm text-slate-500 py-8 text-center">
+          <p className="text-xs text-slate-500 py-14 text-center">
             Loading team members...
           </p>
         ) : (
-          <div className="space-y-3">
-            {members.map((m) => (
-              <div
-                key={m.id}
-                className="flex flex-col md:flex-row md:items-center justify-between gap-3 p-4 rounded bg-white/50 dark:bg-slate-800/40 border border-white/40 dark:border-white/10"
-              >
-                <div className="flex items-center gap-3">
-                  <div className="h-10 w-10 rounded-full bg-slate-900 dark:bg-slate-700 text-white flex items-center justify-center text-xs font-bold shrink-0">
-                    {m.full_name
-                      .split(" ")
-                      .map((n) => n[0])
-                      .join("")
-                      .slice(0, 2)
-                      .toUpperCase()}
-                  </div>
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <p className="font-semibold text-sm text-slate-900 dark:text-white">
-                        {m.full_name}
-                      </p>
-                      {m.role === "admin" && (
-                        <ShieldCheck className="h-4 w-4 text-[#f97316]" />
-                      )}
-                    </div>
-                    <p className="text-xs text-slate-500 dark:text-slate-400">
-                      {m.email}
-                      {m.designation_info?.title
-                        ? ` · ${m.designation_info.title}`
-                        : ""}
-                    </p>
-                  </div>
-                </div>
+          <>
+            <div
+              tabIndex={0}
+              role="region"
+              aria-label="Team members table"
+              className="crm-table-wrapper"
+            >
+              <table className="crm-table">
+                <thead>
+                  <tr>
+                    <th>Member</th>
+                    <th>Role</th>
+                    <th>Designation</th>
+                    <th>Status</th>
+                    <th className="text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {members.map((m) => (
+                    <tr key={m.id}>
+                      <td>
+                        <div className="flex items-center gap-2.5 min-w-0 max-w-[260px]">
+                          <AvatarBadge name={m.full_name} />
+                          <div className="min-w-0 flex flex-col">
+                            <div className="flex items-center gap-1.5 min-w-0">
+                              <span className="crm-cell-truncate font-semibold text-slate-900 dark:text-white">
+                                {m.full_name}
+                              </span>
+                              {m.role === "admin" && (
+                                <ShieldCheck
+                                  className="h-3.5 w-3.5 text-[#f97316] shrink-0"
+                                  aria-label="Administrator"
+                                />
+                              )}
+                            </div>
+                            <span className="crm-cell-truncate text-[11px] text-slate-500 dark:text-slate-400">
+                              {m.email}
+                            </span>
+                          </div>
+                        </div>
+                      </td>
 
-                <div className="flex flex-wrap items-center gap-2">
-                  {isAdmin && m.role !== "admin" ? (
-                    <>
-                      <Select
-                        value={getDraft(m).role_id ?? "none"}
-                        onValueChange={(val) =>
-                          setDraftField(m, {
-                            role_id: val === "none" ? null : val,
-                          })
-                        }
-                      >
-                        <SelectTrigger className="w-[130px]">
-                          <SelectValue placeholder="Select Role" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="none">Select Role</SelectItem>
-                          {roles.map((r) => (
-                            <SelectItem key={r.id} value={r.id}>
-                              {r.name}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                      <Select
-                        value={getDraft(m).designation_id ?? "none"}
-                        onValueChange={(val) =>
-                          setDraftField(m, {
-                            designation_id: val === "none" ? null : val,
-                          })
-                        }
-                      >
-                        <SelectTrigger className="w-[150px]">
-                          <SelectValue placeholder="No Designation" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="none">No Designation</SelectItem>
-                          {designations.map((d) => (
-                            <SelectItem key={d.id} value={d.id}>
-                              {d.title}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                      <Select
-                        value={getDraft(m).status}
-                        onValueChange={(val) =>
-                          setDraftField(m, {
-                            status: val as AccountStatus,
-                          })
-                        }
-                      >
-                        <SelectTrigger className="w-[105px]">
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="active">Active</SelectItem>
-                          <SelectItem value="inactive">Inactive</SelectItem>
-                        </SelectContent>
-                      </Select>
-                      {isDirty(m) && (
-                        <Button
-                          size="sm"
-                          onClick={() =>
-                            updateMember.mutate({ id: m.id, ...getDraft(m) })
+                      <td>
+                        {isAdmin && m.role !== "admin" ? (
+                          <Select
+                            value={getDraft(m).role_id ?? "none"}
+                            onValueChange={(val) =>
+                              setDraftField(m, {
+                                role_id: val === "none" ? null : val,
+                              })
+                            }
+                          >
+                            <SelectTrigger className="w-[140px] h-7 px-2.5 text-xs bg-slate-50/90 dark:bg-slate-900/70 border-slate-200/90 dark:border-slate-700/80 shadow-none">
+                              <SelectValue placeholder="Select Role" />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="none">Select Role</SelectItem>
+                              {roles.map((r) => (
+                                <SelectItem key={r.id} value={r.id}>
+                                  {r.name}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        ) : (
+                          <span className="inline-flex items-center h-6 px-2.5 rounded border border-orange-200/80 dark:border-orange-500/30 bg-orange-50/90 dark:bg-orange-500/15 text-[#ea580c] dark:text-orange-400 text-[11px] font-semibold capitalize whitespace-nowrap">
+                            {m.role_info?.name ?? m.role}
+                          </span>
+                        )}
+                      </td>
+
+                      <td>
+                        {isAdmin && m.role !== "admin" ? (
+                          <Select
+                            value={getDraft(m).designation_id ?? "none"}
+                            onValueChange={(val) =>
+                              setDraftField(m, {
+                                designation_id: val === "none" ? null : val,
+                              })
+                            }
+                          >
+                            <SelectTrigger className="w-[164px] h-7 px-2.5 text-xs bg-slate-50/90 dark:bg-slate-900/70 border-slate-200/90 dark:border-slate-700/80 shadow-none">
+                              <SelectValue placeholder="No Designation" />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="none">
+                                No Designation
+                              </SelectItem>
+                              {designations.map((d) => (
+                                <SelectItem key={d.id} value={d.id}>
+                                  {d.title}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        ) : (
+                          <span className="text-slate-600 dark:text-slate-400">
+                            {m.designation_info?.title ?? "—"}
+                          </span>
+                        )}
+                      </td>
+
+                      <td>
+                        <StatusPillSelect
+                          value={getDraft(m).status}
+                          options={MEMBER_STATUS_OPTIONS}
+                          canEdit={isAdmin && m.role !== "admin"}
+                          onChange={(val) =>
+                            setDraftField(m, {
+                              status: val as AccountStatus,
+                            })
                           }
-                          disabled={updateMember.isPending}
-                        >
-                          <Save className="h-3.5 w-3.5" />
-                          <span>Save</span>
-                        </Button>
-                      )}
-                      <button
-                        onClick={() => setDeleteTarget(m)}
-                        className="p-1.5 rounded text-red-500 hover:bg-red-500/10 cursor-pointer"
-                        aria-label="Delete member"
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </button>
-                    </>
-                  ) : (
-                    <span className="px-3 py-1 rounded text-xs font-semibold bg-[#f97316]/15 text-[#f97316] capitalize">
-                      {m.role_info?.name ?? m.role} · {m.status}
-                    </span>
-                  )}
-                </div>
-              </div>
-            ))}
-          </div>
+                        />
+                      </td>
+
+                      <td>
+                        <div className="flex items-center justify-end gap-1">
+                          {isAdmin && m.role !== "admin" && isDirty(m) && (
+                            <Button
+                              size="sm"
+                              onClick={() =>
+                                updateMember.mutate({
+                                  id: m.id,
+                                  ...getDraft(m),
+                                })
+                              }
+                              disabled={updateMember.isPending}
+                            >
+                              <Save className="h-3.5 w-3.5" />
+                              <span>Save</span>
+                            </Button>
+                          )}
+                          {isAdmin && m.role !== "admin" && (
+                            <RowIconAction
+                              label={`Delete ${m.full_name}`}
+                              danger
+                              onClick={() => setDeleteTarget(m)}
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </RowIconAction>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <TableFooter
+              showing={members.length}
+              total={members.length}
+              noun="members"
+            />
+          </>
         )}
       </div>
 

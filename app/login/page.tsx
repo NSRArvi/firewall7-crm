@@ -64,25 +64,26 @@ function LoginForm() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center p-4 relative">
+    <div className="min-h-dvh flex items-center justify-center p-4 relative bg-[var(--background)]">
       <button
+        type="button"
         onClick={toggleTheme}
-        className="fixed top-4 right-4 liquid-glass-pill p-2.5 rounded cursor-pointer"
+        className="fixed top-4 right-4 h-9 w-9 inline-flex items-center justify-center rounded border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer transition-colors"
         aria-label="Toggle theme"
         title={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
       >
         {theme === "dark" ? (
           <Sun className="h-4 w-4 text-amber-400" />
         ) : (
-          <Moon className="h-4 w-4 text-slate-700" />
+          <Moon className="h-4 w-4" />
         )}
       </button>
 
-      <div className="liquid-glass rounded p-8 w-full max-w-md space-y-6">
+      <div className="crm-surface rounded p-8 w-full max-w-md space-y-6">
         {/* Brand */}
         <div className="flex flex-col items-center text-center space-y-2">
-          <div className="h-12 w-12 rounded bg-gradient-to-br from-[#f97316] to-[#ea580c] flex items-center justify-center text-white shadow-lg shadow-orange-500/25">
-            <Shield className="h-6 w-6" />
+          <div className="h-11 w-11 rounded bg-slate-900 dark:bg-[#f97316] flex items-center justify-center text-white shadow-xs">
+            <Shield className="h-5 w-5 text-[#f97316] dark:text-white" />
           </div>
           <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
             FIREWALL <span className="text-[#f97316]">7</span> CRM

@@ -41,7 +41,7 @@ export function DatePicker({
         <button
           type="button"
           className={cn(
-            "flex h-10 w-full items-center justify-between gap-2 rounded bg-white/80 dark:bg-slate-800/60 border border-slate-300 dark:border-white/15 px-3 py-2 text-sm text-left focus:outline-none focus:ring-2 focus:ring-[#f97316]/50 cursor-pointer",
+            "flex h-9 w-full items-center justify-between gap-2 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 px-3 py-1.5 text-sm text-left focus:outline-none focus:ring-2 focus:ring-[#f97316]/40 focus:border-[#f97316] cursor-pointer",
             !value && "text-slate-400",
             className
           )}

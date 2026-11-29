@@ -3,13 +3,34 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 :root {
-  --background: #f4f6f9;
+  color-scheme: light dark;
+  --background: #f8f9fb;
+  --surface: #ffffff;
+  --surface-subtle: #f3f5f8;
   --foreground: #0f172a;
+  --muted: #64748b;
+  --border: #e6e8ee;
   --primary: #f97316;
   --primary-hover: #ea580c;
-  --glass-bg: rgba(255, 255, 255, 0.68);
-  --glass-border: rgba(255, 255, 255, 0.55);
-  --glass-shadow: 0 8px 32px rgba(15, 23, 42, 0.06);
+  --scrollbar-thumb: #cbd5e1;
+  --scrollbar-track: transparent;
+  scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+}
+
+html:not(.dark) {
+  color-scheme: light;
+}
+
+.dark {
+  color-scheme: dark;
+  --background: #0b0f19;
+  --surface: #111827;
+  --surface-subtle: #182133;
+  --foreground: #f8fafc;
+  --muted: #94a3b8;
+  --border: #1e293b;
+  --scrollbar-thumb: #334155;
+  --scrollbar-track: transparent;
 }
 
 @theme inline {
@@ -20,54 +41,163 @@
   --font-mono: var(--font-mono);
 }
 
-.dark {
-  --background: #090d16;
-  --foreground: #f8fafc;
-  --glass-bg: rgba(15, 23, 42, 0.62);
-  --glass-border: rgba(255, 255, 255, 0.12);
-  --glass-shadow: 0 8px 32px rgba(0, 0, 0, 0.35);
-}
-
 body {
   background: var(--background);
   color: var(--foreground);
   font-family: var(--font-sans), system-ui, -apple-system, sans-serif;
 }
 
-/* Apple Liquid Glass Design System */
-.liquid-canvas {
-  background-image:
-    radial-gradient(at 10% 10%, rgba(249, 115, 22, 0.08) 0px, transparent 45%),
-    radial-gradient(at 90% 15%, rgba(56, 189, 248, 0.08) 0px, transparent 45%),
-    radial-gradient(at 50% 90%, rgba(249, 115, 22, 0.05) 0px, transparent 50%);
+@layer components {
+  /* Clean Crisp SaaS Surfaces */
+  .crm-surface,
+  .liquid-glass {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+  }
+
+  .crm-pill,
+  .liquid-glass-pill {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+  }
+
+  .crm-pill:hover,
+  .liquid-glass-pill:hover {
+    background: var(--surface-subtle);
+  }
+
+  /* Accessible Tab Underline Pattern (no layout shift, works in forced-colors) */
+  .crm-tablist {
+    display: flex;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    gap: 0.25rem;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .crm-tab {
+    position: relative;
+    flex: none;
+    padding: 0.625rem 0.875rem;
+    font-size: 0.8125rem;
+    font-weight: 500;
+    color: var(--muted);
+    white-space: nowrap;
+    cursor: pointer;
+    transition: color 0.15s ease;
+  }
+
+  .crm-tab:hover {
+    color: var(--foreground);
+  }
+
+  .crm-tab[aria-selected="true"] {
+    color: var(--foreground);
+    font-weight: 600;
+  }
+
+  .crm-tab[aria-selected="true"]::after {
+    content: "";
+    position: absolute;
+    inset: auto 0 0;
+    border-block-end: 2px solid var(--primary);
+  }
+
+  /* Responsive Semantic Table Container */
+  .crm-table-wrapper {
+    overflow-x: auto;
+    max-inline-size: 100%;
+    container-type: inline-size;
+    background: var(--surface);
+  }
+
+  .crm-table {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+    font-size: 0.8125rem;
+  }
+
+  .crm-table thead {
+    position: sticky;
+    inset-block-start: 0;
+    z-index: 1;
+  }
+
+  .crm-table thead th {
+    background: var(--surface);
+    color: var(--muted);
+    font-size: 0.6875rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.055em;
+    text-align: left;
+    padding: 0.75rem 1rem;
+    border-bottom: 1px solid var(--border);
+    white-space: nowrap;
+  }
+
+  .crm-table thead th:first-child,
+  .crm-table tbody td:first-child {
+    padding-inline-start: 1.5rem;
+  }
+
+  .crm-table thead th:last-child,
+  .crm-table tbody td:last-child {
+    padding-inline-end: 1.5rem;
+  }
+
+  .crm-table tbody td {
+    padding: 0.875rem 1rem;
+    border-bottom: 1px solid color-mix(in srgb, var(--border) 70%, transparent);
+    vertical-align: middle;
+  }
+
+  .crm-table tbody tr:last-child td {
+    border-bottom: none;
+  }
+
+  .crm-table tbody tr {
+    background: var(--surface);
+    transition: background-color 0.14s ease;
+  }
+
+  .crm-table tbody tr:hover {
+    background: color-mix(in srgb, var(--surface-subtle) 65%, var(--surface));
+  }
+
+  .crm-table tbody tr[data-selected="true"] {
+    background: color-mix(in srgb, var(--primary) 6%, var(--surface));
+  }
+
+  .crm-table tbody tr[data-selected="true"]:hover {
+    background: color-mix(in srgb, var(--primary) 10%, var(--surface));
+  }
+
+  .crm-cell-truncate {
+    display: block;
+    min-inline-size: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
 }
 
-.liquid-glass {
-  background: var(--glass-bg);
-  backdrop-filter: blur(20px) saturate(160%);
-  -webkit-backdrop-filter: blur(20px) saturate(160%);
-  border: 1px solid var(--glass-border);
-  box-shadow: var(--glass-shadow), inset 0 1px 0 rgba(255, 255, 255, 0.4);
-}
+/* Legacy WebKit scrollbar fallback */
+@supports not (scrollbar-color: auto) {
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
 
-.liquid-glass-pill {
-  background: rgba(255, 255, 255, 0.7);
-  backdrop-filter: blur(14px) saturate(150%);
-  -webkit-backdrop-filter: blur(14px) saturate(150%);
-  border: 1px solid rgba(148, 163, 184, 0.45);
-  transition: all 0.2s cubic-bezier(0.22, 1, 0.36, 1);
-}
+  ::-webkit-scrollbar-thumb {
+    background: var(--scrollbar-thumb);
+    border-radius: 4px;
+  }
 
-.liquid-glass-pill:hover {
-  background: rgba(255, 255, 255, 0.8);
-  transform: translateY(-1px);
-}
-
-.dark .liquid-glass-pill {
-  background: rgba(30, 41, 59, 0.6);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-}
-
-.dark .liquid-glass-pill:hover {
-  background: rgba(30, 41, 59, 0.85);
+  ::-webkit-scrollbar-track {
+    background: var(--scrollbar-track);
+  }
 }
