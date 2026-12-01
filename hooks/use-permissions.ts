@@ -1,7 +1,6 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { createClient } from "@/lib/supabase/client";
 import {
   type CrmModule,
   type PermissionAction,
@@ -9,7 +8,7 @@ import {
   hasPermission,
 } from "@/lib/permissions";
 
-interface CurrentUserProfile {
+export interface CurrentUserProfile {
   id: string;
   full_name: string;
   email: string;
@@ -22,27 +21,30 @@ interface CurrentUserProfile {
   } | null;
 }
 
-export function usePermissions() {
-  const supabase = createClient();
+interface AuthMeResponse {
+  profile: CurrentUserProfile | null;
+  unreadCount: number;
+}
 
-  const { data: profile, isLoading } = useQuery<CurrentUserProfile | null>({
+export function usePermissions() {
+  const { data, isLoading } = useQuery<AuthMeResponse>({
     queryKey: ["my-permissions"],
     queryFn: async () => {
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
-      if (!user) return null;
-
-      const { data } = await supabase
-        .from("profiles")
-        .select("id, full_name, email, role, status, role_info:roles(id, name, permissions)")
-        .eq("id", user.id)
-        .single();
-
-      return (data as unknown as CurrentUserProfile) ?? null;
+      const res = await fetch("/api/auth/me", { cache: "no-store" });
+      if (res.status === 401) {
+        return { profile: null, unreadCount: 0 };
+      }
+      if (!res.ok) {
+        throw new Error("Failed to load user permissions");
+      }
+      return (await res.json()) as AuthMeResponse;
     },
+    retry: 2,
+    staleTime: 30 * 1000,
   });
 
+  const profile = data?.profile ?? null;
+  const unreadCount = data?.unreadCount ?? 0;
   const isAdmin = profile?.role === "admin";
   const permissions = profile?.role_info?.permissions;
 
@@ -51,5 +53,5 @@ export function usePermissions() {
     return hasPermission(permissions, module, action);
   };
 
-  return { profile, isLoading, isAdmin, can };
+  return { profile, unreadCount, isLoading, isAdmin, can };
 }

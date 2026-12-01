@@ -242,9 +242,11 @@ export function useConvertLeadToClient() {
       const { error: clientError } = await supabase.from("clients").insert({
         company_name: lead.company_name || lead.full_name,
         contact_name: lead.full_name,
+        contact_job_title: lead.job_title,
         email: lead.email,
         country_code: lead.country_code,
         phone: lead.phone,
+        timezone: lead.timezone,
         lead_id: lead.id,
         created_by: user?.id ?? null,
       });

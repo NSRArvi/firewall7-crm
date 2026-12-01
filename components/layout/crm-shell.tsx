@@ -1,8 +1,9 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useQueryClient } from "@tanstack/react-query";
 import { createClient } from "@/lib/supabase/client";
 import { Bell, Sun, Moon } from "lucide-react";
 import { useTheme } from "@/components/providers/theme-provider";
@@ -30,44 +31,14 @@ export function CrmShell({
   fullBleed = false,
 }: CrmShellProps) {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const { theme, toggleTheme } = useTheme();
-  const { can, isLoading: permLoading } = usePermissions();
-  const [profile, setProfile] = useState<{
-    full_name: string;
-    email: string;
-    role: string;
-  } | null>(null);
-  const [unreadCount, setUnreadCount] = useState(0);
-
-  useEffect(() => {
-    const loadProfile = async () => {
-      const supabase = createClient();
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
-      if (user) {
-        const [{ data }, { count: notifCount }] = await Promise.all([
-          supabase
-            .from("profiles")
-            .select("full_name, email, role")
-            .eq("id", user.id)
-            .single(),
-          supabase
-            .from("notifications")
-            .select("id", { count: "exact", head: true })
-            .eq("user_id", user.id)
-            .eq("is_read", false),
-        ]);
-        if (data) setProfile(data);
-        setUnreadCount(notifCount ?? 0);
-      }
-    };
-    loadProfile();
-  }, []);
+  const { profile, unreadCount, can, isLoading: permLoading } = usePermissions();
 
   const handleSignOut = async () => {
     const supabase = createClient();
     await supabase.auth.signOut();
+    queryClient.clear();
     router.push("/login");
     router.refresh();
   };

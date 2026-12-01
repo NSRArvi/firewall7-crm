@@ -1,70 +1,226 @@
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { CONSULTATION_SLOTS } from "@/lib/lead-options";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
+  "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
   "Access-Control-Allow-Headers": "Content-Type, Authorization",
 };
 
+const DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const DEFAULT_TIMEZONE = "(GMT+11:00) Sydney, Melbourne";
+
+function trimOrNull(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const trimmed = value.trim();
+  return trimmed.length > 0 ? trimmed : null;
+}
+
+function normalizeConsultationSlot(value: unknown): string | null {
+  const trimmed = trimOrNull(value);
+  if (!trimmed) return null;
+  const normalized = trimmed.replace(":", ".").replace(/\s+(am|pm)$/i, (m) =>
+    m.toUpperCase()
+  );
+  return normalized;
+}
+
 export async function OPTIONS() {
-  return NextResponse.json({}, { headers: corsHeaders });
+  return new NextResponse(null, { status: 204, headers: corsHeaders });
+}
+
+export async function GET(request: Request) {
+  const { searchParams } = new URL(request.url);
+  const date = searchParams.get("date")?.trim();
+
+  if (!date || !DATE_REGEX.test(date)) {
+    return NextResponse.json(
+      { error: "Query parameter 'date' is required in YYYY-MM-DD format." },
+      { status: 400, headers: corsHeaders }
+    );
+  }
+
+  const supabase = createAdminClient();
+  const { data, error } = await supabase
+    .from("leads")
+    .select("consultation_slot")
+    .eq("consultation_date", date)
+    .neq("status", "lost")
+    .not("consultation_slot", "is", null);
+
+  if (error) {
+    return NextResponse.json(
+      { error: error.message },
+      { status: 500, headers: corsHeaders }
+    );
+  }
+
+  const bookedSet = new Set(
+    (data ?? [])
+      .map((row) => row.consultation_slot)
+      .filter((slot): slot is string => Boolean(slot))
+  );
+
+  const booked_slots = Array.from(bookedSet);
+  const available_slots = CONSULTATION_SLOTS.filter(
+    (slot) => !bookedSet.has(slot)
+  );
+
+  return NextResponse.json(
+    {
+      date,
+      slots: CONSULTATION_SLOTS,
+      booked_slots,
+      available_slots,
+    },
+    { status: 200, headers: corsHeaders }
+  );
 }
 
 export async function POST(request: Request) {
+  let body: Record<string, unknown>;
   try {
-    const body = await request.json();
-    const {
-      full_name,
-      email,
-      company_name,
-      job_title,
-      country_code,
-      phone,
-      topic,
-      consultation_date,
-      consultation_slot,
-      timezone,
-      notes,
-    } = body;
-
-    if (!full_name || !email) {
+    const parsed = await request.json();
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
       return NextResponse.json(
-        { error: "full_name and email are required" },
+        { error: "Invalid JSON payload." },
+        { status: 400, headers: corsHeaders }
+      );
+    }
+    body = parsed as Record<string, unknown>;
+  } catch {
+    return NextResponse.json(
+      { error: "Invalid JSON payload." },
+      { status: 400, headers: corsHeaders }
+    );
+  }
+
+  const fullName = trimOrNull(body.full_name);
+  const email = trimOrNull(body.email);
+  const companyName = trimOrNull(body.company_name);
+  const jobTitle = trimOrNull(body.job_title);
+  const countryCode = trimOrNull(body.country_code);
+  const phone = trimOrNull(body.phone);
+  const topic = trimOrNull(body.topic);
+  const consultationDate = trimOrNull(body.consultation_date);
+  const consultationSlot = normalizeConsultationSlot(body.consultation_slot);
+  const rawTimezone = trimOrNull(body.timezone);
+  const notes = trimOrNull(body.notes);
+
+  const resolvedSource =
+    body.source === "website_contact"
+      ? "website_contact"
+      : "website_consultation";
+
+  if (!fullName) {
+    return NextResponse.json(
+      { error: "full_name is required", field: "full_name" },
+      { status: 400, headers: corsHeaders }
+    );
+  }
+
+  if (!email || !EMAIL_REGEX.test(email)) {
+    return NextResponse.json(
+      { error: "A valid email address is required", field: "email" },
+      { status: 400, headers: corsHeaders }
+    );
+  }
+
+  if (resolvedSource === "website_consultation") {
+    if (!companyName) {
+      return NextResponse.json(
+        { error: "company_name is required", field: "company_name" },
         { status: 400, headers: corsHeaders }
       );
     }
 
-    const supabase = createAdminClient();
-
-    const { data: lead, error } = await supabase
-      .from("leads")
-      .insert({
-        full_name: String(full_name).trim(),
-        email: String(email).trim(),
-        company_name: company_name ? String(company_name).trim() : null,
-        job_title: job_title ? String(job_title).trim() : null,
-        country_code: country_code ? String(country_code).trim() : null,
-        phone: phone ? String(phone).trim() : null,
-        topic: topic ? String(topic).trim() : null,
-        consultation_date: consultation_date || null,
-        consultation_slot: consultation_slot || null,
-        timezone: timezone || null,
-        notes: notes || null,
-        source: "website_consultation",
-        status: "new",
-      })
-      .select()
-      .single();
-
-    if (error) {
+    if (!topic) {
       return NextResponse.json(
-        { error: error.message },
-        { status: 500, headers: corsHeaders }
+        { error: "topic is required", field: "topic" },
+        { status: 400, headers: corsHeaders }
       );
     }
 
-    // Notify all active admins about the new website enquiry
+    if (!consultationDate || !DATE_REGEX.test(consultationDate)) {
+      return NextResponse.json(
+        {
+          error: "consultation_date is required in YYYY-MM-DD format",
+          field: "consultation_date",
+        },
+        { status: 400, headers: corsHeaders }
+      );
+    }
+
+    if (!consultationSlot || !CONSULTATION_SLOTS.includes(consultationSlot)) {
+      return NextResponse.json(
+        {
+          error: "consultation_slot must be one of the available slots",
+          field: "consultation_slot",
+          allowed_slots: CONSULTATION_SLOTS,
+        },
+        { status: 400, headers: corsHeaders }
+      );
+    }
+  } else if (consultationDate && !DATE_REGEX.test(consultationDate)) {
+    return NextResponse.json(
+      {
+        error: "consultation_date must be in YYYY-MM-DD format",
+        field: "consultation_date",
+      },
+      { status: 400, headers: corsHeaders }
+    );
+  }
+
+  const timezone =
+    rawTimezone ??
+    (resolvedSource === "website_consultation" ? DEFAULT_TIMEZONE : null);
+
+  const supabase = createAdminClient();
+
+  const { data: lead, error } = await supabase
+    .from("leads")
+    .insert({
+      full_name: fullName,
+      email,
+      company_name: companyName,
+      job_title: jobTitle,
+      country_code: countryCode,
+      phone,
+      topic,
+      consultation_date: consultationDate,
+      consultation_slot: consultationSlot,
+      timezone,
+      notes,
+      source: resolvedSource,
+      status: "new",
+    })
+    .select(
+      "id, full_name, email, company_name, job_title, topic, consultation_date, consultation_slot, timezone, source, status, created_at"
+    )
+    .single();
+
+  if (error) {
+    if (error.code === "23505") {
+      return NextResponse.json(
+        {
+          error:
+            "This consultation time slot is already booked. Please choose another slot.",
+          field: "consultation_slot",
+        },
+        { status: 409, headers: corsHeaders }
+      );
+    }
+
+    return NextResponse.json(
+      { error: error.message },
+      { status: 500, headers: corsHeaders }
+    );
+  }
+
+  // Notify active admins and record activity log (non-fatal if auxiliary writes fail)
+  try {
     const { data: admins } = await supabase
       .from("profiles")
       .select("id")
@@ -82,14 +238,26 @@ export async function POST(request: Request) {
       );
     }
 
-    return NextResponse.json(
-      { success: true, lead },
-      { status: 201, headers: corsHeaders }
-    );
+    await supabase.from("activity_logs").insert({
+      actor_id: null,
+      action:
+        resolvedSource === "website_consultation"
+          ? "Website consultation booked"
+          : "Website contact enquiry submitted",
+      entity_type: "lead",
+      entity_id: lead.id,
+      metadata: {
+        source: resolvedSource,
+        consultation_date: lead.consultation_date,
+        consultation_slot: lead.consultation_slot,
+      },
+    });
   } catch {
-    return NextResponse.json(
-      { error: "Invalid request payload" },
-      { status: 400, headers: corsHeaders }
-    );
+    // Lead creation succeeded; auxiliary notification/log errors should not fail the booking
   }
+
+  return NextResponse.json(
+    { success: true, lead },
+    { status: 201, headers: corsHeaders }
+  );
 }

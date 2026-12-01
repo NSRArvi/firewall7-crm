@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import { useQueryClient } from "@tanstack/react-query";
 import { createClient } from "@/lib/supabase/client";
 import { Shield, Lock, Mail, ArrowRight, Eye, EyeOff, Sun, Moon } from "lucide-react";
 import { useTheme } from "@/components/providers/theme-provider";
@@ -13,6 +14,7 @@ import { Button } from "@/components/ui/button";
 
 function LoginForm() {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const searchParams = useSearchParams();
   const redirectTo = searchParams.get("redirectTo") || "/";
 
@@ -58,6 +60,7 @@ function LoginForm() {
       localStorage.removeItem("firewall7-remember-email");
     }
 
+    queryClient.clear();
     toast.success("Signed in successfully");
     router.push(redirectTo);
     router.refresh();

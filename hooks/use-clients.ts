@@ -4,15 +4,33 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { createClient } from "@/lib/supabase/client";
 import { useToast } from "@/components/providers/toast-provider";
 
+export type ClientStatus = "active" | "onboarding" | "retainer" | "inactive";
+
 export interface ClientRecord {
   id: string;
   company_name: string;
   contact_name: string;
+  contact_job_title: string | null;
   email: string;
   country_code: string | null;
   phone: string | null;
   address: string | null;
   industry: string | null;
+  website: string | null;
+  company_size: string | null;
+  status: ClientStatus;
+  account_manager_id: string | null;
+  account_manager?: { id: string; full_name: string } | null;
+  timezone: string | null;
+  tax_id: string | null;
+  billing_email: string | null;
+  payment_terms: string | null;
+  secondary_contact_name: string | null;
+  secondary_contact_email: string | null;
+  secondary_contact_phone: string | null;
+  compliance_frameworks: string[] | null;
+  contract_renewal_date: string | null;
+  notes: string | null;
   lead_id: string | null;
   created_at: string;
 }
@@ -52,12 +70,12 @@ export function useClient(id: string) {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("clients")
-        .select("*")
+        .select("*, account_manager:profiles!clients_account_manager_id_fkey(id, full_name)")
         .eq("id", id)
         .single();
 
       if (error) throw error;
-      return data as ClientRecord;
+      return data as unknown as ClientRecord;
     },
   });
 }
@@ -70,11 +88,11 @@ export function useClients() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("clients")
-        .select("*")
+        .select("*, account_manager:profiles!clients_account_manager_id_fkey(id, full_name)")
         .order("created_at", { ascending: false });
 
       if (error) throw error;
-      return (data ?? []) as ClientRecord[];
+      return (data ?? []) as unknown as ClientRecord[];
     },
   });
 }
@@ -88,11 +106,26 @@ export function useCreateClient() {
     mutationFn: async (payload: {
       company_name: string;
       contact_name: string;
+      contact_job_title?: string | null;
       email: string;
       country_code?: string | null;
       phone?: string | null;
       address?: string | null;
       industry?: string | null;
+      website?: string | null;
+      company_size?: string | null;
+      status?: ClientStatus;
+      account_manager_id?: string | null;
+      timezone?: string | null;
+      tax_id?: string | null;
+      billing_email?: string | null;
+      payment_terms?: string | null;
+      secondary_contact_name?: string | null;
+      secondary_contact_email?: string | null;
+      secondary_contact_phone?: string | null;
+      compliance_frameworks?: string[];
+      contract_renewal_date?: string | null;
+      notes?: string | null;
     }) => {
       const {
         data: { user },
@@ -101,11 +134,11 @@ export function useCreateClient() {
       const { data, error } = await supabase
         .from("clients")
         .insert({ ...payload, created_by: user?.id ?? null })
-        .select()
+        .select("*, account_manager:profiles!clients_account_manager_id_fkey(id, full_name)")
         .single();
 
       if (error) throw error;
-      return data as ClientRecord;
+      return data as unknown as ClientRecord;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: clientKeys.all });
@@ -128,21 +161,36 @@ export function useUpdateClient() {
       id: string;
       company_name?: string;
       contact_name?: string;
+      contact_job_title?: string | null;
       email?: string;
       country_code?: string | null;
       phone?: string | null;
       address?: string | null;
       industry?: string | null;
+      website?: string | null;
+      company_size?: string | null;
+      status?: ClientStatus;
+      account_manager_id?: string | null;
+      timezone?: string | null;
+      tax_id?: string | null;
+      billing_email?: string | null;
+      payment_terms?: string | null;
+      secondary_contact_name?: string | null;
+      secondary_contact_email?: string | null;
+      secondary_contact_phone?: string | null;
+      compliance_frameworks?: string[];
+      contract_renewal_date?: string | null;
+      notes?: string | null;
     }) => {
       const { data, error } = await supabase
         .from("clients")
         .update({ ...updates, updated_at: new Date().toISOString() })
         .eq("id", id)
-        .select()
+        .select("*, account_manager:profiles!clients_account_manager_id_fkey(id, full_name)")
         .single();
 
       if (error) throw error;
-      return data as ClientRecord;
+      return data as unknown as ClientRecord;
     },
     onSuccess: (_data, variables) => {
       queryClient.invalidateQueries({ queryKey: clientKeys.all });
