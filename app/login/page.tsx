@@ -30,8 +30,14 @@ function LoginForm() {
 
   useEffect(() => {
     const savedEmail = localStorage.getItem("firewall7-remember-email");
+    const savedPassword = localStorage.getItem("firewall7-remember-password");
     if (savedEmail) {
       setEmail(savedEmail);
+    }
+    if (savedPassword) {
+      setPassword(savedPassword);
+    }
+    if (savedEmail || savedPassword) {
       setRememberMe(true);
     }
   }, []);
@@ -56,8 +62,10 @@ function LoginForm() {
 
     if (rememberMe) {
       localStorage.setItem("firewall7-remember-email", email);
+      localStorage.setItem("firewall7-remember-password", password);
     } else {
       localStorage.removeItem("firewall7-remember-email");
+      localStorage.removeItem("firewall7-remember-password");
     }
 
     queryClient.clear();
@@ -111,7 +119,9 @@ function LoginForm() {
               <Mail className="h-4 w-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 z-10" />
               <Input
                 id="login-email"
+                name="email"
                 type="email"
+                autoComplete="email"
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
@@ -129,7 +139,9 @@ function LoginForm() {
               <Lock className="h-4 w-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 z-10" />
               <Input
                 id="login-password"
+                name="password"
                 type={showPassword ? "text" : "password"}
+                autoComplete="current-password"
                 required
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}

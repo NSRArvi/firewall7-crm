@@ -1,10 +1,13 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
-const PUBLIC_PATHS = ["/login", "/api/enquiries"];
+const PUBLIC_PATHS = ["/login", "/api/enquiries", "/api/careers"];
 
 export async function middleware(request: NextRequest) {
-  if (request.nextUrl.pathname.startsWith("/api/enquiries")) {
+  if (
+    request.nextUrl.pathname.startsWith("/api/enquiries") ||
+    request.nextUrl.pathname.startsWith("/api/careers")
+  ) {
     return NextResponse.next();
   }
 

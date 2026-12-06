@@ -7,6 +7,7 @@ import {
   FileSignature,
   BadgeDollarSign,
   Briefcase,
+  UserPlus,
   BarChart3,
   UserCog,
 } from "lucide-react";
@@ -27,6 +28,7 @@ export const navItems: NavItem[] = [
   { label: "Quotations", href: "/quotations", icon: FileSignature, module: "quotations" },
   { label: "Invoices", href: "/invoices", icon: BadgeDollarSign, module: "invoices" },
   { label: "Projects", href: "/projects", icon: Briefcase, module: "projects" },
+  { label: "Careers", href: "/careers", icon: UserPlus, module: "careers" },
   { label: "Reports", href: "/reports", icon: BarChart3, module: "reports" },
   { label: "Team", href: "/team", icon: UserCog, module: "team" },
 ];

@@ -63,6 +63,18 @@ begin
 exception when duplicate_object then null;
 end $$;
 
+do $$
+begin
+  create type public.career_status as enum ('draft', 'open', 'closed');
+exception when duplicate_object then null;
+end $$;
+
+do $$
+begin
+  create type public.application_status as enum ('new', 'reviewing', 'shortlisted', 'interview', 'offered', 'hired', 'rejected');
+exception when duplicate_object then null;
+end $$;
+
 -- 3. CORE TABLES
 
 -- 3.1 Roles & Designations (Module 2.9)
@@ -374,6 +386,74 @@ create table if not exists public.notifications (
   created_at timestamptz not null default now()
 );
 
+-- 3.10 Careers & Job Applications
+create table if not exists public.career_departments (
+  id uuid primary key default gen_random_uuid(),
+  name text not null unique,
+  slug text not null unique,
+  sort_order integer not null default 0,
+  is_active boolean not null default true,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create table if not exists public.career_employment_types (
+  id uuid primary key default gen_random_uuid(),
+  name text not null unique,
+  slug text not null unique,
+  sort_order integer not null default 0,
+  is_active boolean not null default true,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create table if not exists public.careers (
+  id uuid primary key default gen_random_uuid(),
+  title text not null,
+  slug text not null unique,
+  short_description text not null,
+  description text,
+  responsibilities text[] not null default '{}',
+  requirements text[] not null default '{}',
+  benefits text[] not null default '{}',
+  department_id uuid references public.career_departments(id) on delete set null,
+  employment_type_id uuid references public.career_employment_types(id) on delete set null,
+  location text not null default 'Sydney, Australia',
+  work_place text not null default 'Onsite', -- 'Onsite', 'Hybrid', 'Remote'
+  status public.career_status not null default 'open',
+  created_by uuid references public.profiles(id) on delete set null,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create index if not exists careers_status_idx on public.careers (status);
+create index if not exists careers_department_idx on public.careers (department_id);
+create index if not exists careers_employment_type_idx on public.careers (employment_type_id);
+
+create table if not exists public.career_applications (
+  id uuid primary key default gen_random_uuid(),
+  career_id uuid references public.careers(id) on delete cascade not null,
+  first_name text not null,
+  last_name text not null,
+  email text not null,
+  phone text not null,
+  working_rights text not null,
+  security_clearance text,
+  linkedin_url text,
+  why_this_role text,
+  cv_file_name text not null,
+  cv_file_path text not null,
+  cv_file_size bigint,
+  privacy_accepted boolean not null default false,
+  status public.application_status not null default 'new',
+  notes text,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create index if not exists career_applications_career_idx
+  on public.career_applications (career_id, created_at desc);
+
 -- 4. AUTH & RBAC HELPER FUNCTIONS + TRIGGER
 
 create or replace function public.get_my_role()
@@ -458,6 +538,10 @@ alter table public.project_documents enable row level security;
 alter table public.project_links enable row level security;
 alter table public.activity_logs enable row level security;
 alter table public.notifications enable row level security;
+alter table public.career_departments enable row level security;
+alter table public.career_employment_types enable row level security;
+alter table public.careers enable row level security;
+alter table public.career_applications enable row level security;
 
 -- 6. RLS POLICIES
 
@@ -641,6 +725,35 @@ create policy "Users can manage own notifications"
   using (auth.uid() = user_id)
   with check (auth.uid() = user_id);
 
+-- Careers & Job Applications
+drop policy if exists "Active team can manage career_departments" on public.career_departments;
+create policy "Active team can manage career_departments"
+  on public.career_departments for all
+  to authenticated
+  using (public.is_active_user())
+  with check (public.is_active_user());
+
+drop policy if exists "Active team can manage career_employment_types" on public.career_employment_types;
+create policy "Active team can manage career_employment_types"
+  on public.career_employment_types for all
+  to authenticated
+  using (public.is_active_user())
+  with check (public.is_active_user());
+
+drop policy if exists "Active team can manage careers" on public.careers;
+create policy "Active team can manage careers"
+  on public.careers for all
+  to authenticated
+  using (public.is_active_user())
+  with check (public.is_active_user());
+
+drop policy if exists "Active team can manage career_applications" on public.career_applications;
+create policy "Active team can manage career_applications"
+  on public.career_applications for all
+  to authenticated
+  using (public.is_active_user())
+  with check (public.is_active_user());
+
 -- 7. STORAGE BUCKETS & POLICIES
 
 insert into storage.buckets (id, name, public)
@@ -648,6 +761,22 @@ values
   ('client-documents', 'client-documents', false),
   ('project-documents', 'project-documents', false)
 on conflict (id) do nothing;
+
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values (
+  'career-cvs',
+  'career-cvs',
+  false,
+  5242880,
+  array[
+    'application/pdf',
+    'application/msword',
+    'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+  ]
+)
+on conflict (id) do update set
+  file_size_limit = excluded.file_size_limit,
+  allowed_mime_types = excluded.allowed_mime_types;
 
 drop policy if exists "Active team can upload client documents" on storage.objects;
 create policy "Active team can upload client documents"
@@ -685,6 +814,24 @@ create policy "Active team can delete project documents"
   to authenticated
   using (bucket_id = 'project-documents' and public.is_active_user());
 
+drop policy if exists "Active team can upload career cvs" on storage.objects;
+create policy "Active team can upload career cvs"
+  on storage.objects for insert
+  to authenticated
+  with check (bucket_id = 'career-cvs' and public.is_active_user());
+
+drop policy if exists "Active team can view career cvs" on storage.objects;
+create policy "Active team can view career cvs"
+  on storage.objects for select
+  to authenticated
+  using (bucket_id = 'career-cvs' and public.is_active_user());
+
+drop policy if exists "Active team can delete career cvs" on storage.objects;
+create policy "Active team can delete career cvs"
+  on storage.objects for delete
+  to authenticated
+  using (bucket_id = 'career-cvs' and public.is_active_user());
+
 -- 8. SEED DEFAULT ROLES
 
 insert into public.roles (name, description, is_system, permissions)
@@ -701,6 +848,7 @@ values
       "quotations": {"view": true, "create": true, "edit": true, "delete": true},
       "invoices":   {"view": true, "create": true, "edit": true, "delete": true},
       "projects":   {"view": true, "create": true, "edit": true, "delete": true},
+      "careers":    {"view": true, "create": true, "edit": true, "delete": true},
       "reports":    {"view": true, "create": true, "edit": true, "delete": true},
       "team":       {"view": true, "create": true, "edit": true, "delete": true}
     }'::jsonb
@@ -717,6 +865,7 @@ values
       "quotations": {"view": true, "create": true,  "edit": true,  "delete": false},
       "invoices":   {"view": true, "create": true,  "edit": true,  "delete": false},
       "projects":   {"view": true, "create": true,  "edit": true,  "delete": false},
+      "careers":    {"view": true, "create": true,  "edit": true,  "delete": false},
       "reports":    {"view": true, "create": false, "edit": false, "delete": false},
       "team":       {"view": true, "create": false, "edit": false, "delete": false}
     }'::jsonb
@@ -814,6 +963,24 @@ on conflict (slug) do update set
   category_id = excluded.category_id,
   sort_order = excluded.sort_order,
   updated_at = now();
+
+-- 8.6 SEED DEFAULT CAREER DEPARTMENTS & EMPLOYMENT TYPES
+
+insert into public.career_departments (name, slug, sort_order)
+values
+  ('Engineering',          'engineering',          1),
+  ('Security Operations',  'security-operations',  2),
+  ('Cyber Advisory',       'cyber-advisory',       3),
+  ('Cloud & Infrastructure','cloud-infrastructure',4)
+on conflict (slug) do nothing;
+
+insert into public.career_employment_types (name, slug, sort_order)
+values
+  ('Full-time',  'full-time',  1),
+  ('Part-time',  'part-time',  2),
+  ('Contract',   'contract',   3),
+  ('Internship', 'internship', 4)
+on conflict (slug) do nothing;
 
 -- 9. SEED ADMIN ACCOUNT: admin@firewall7.com / @Firewall7
 

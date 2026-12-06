@@ -6,6 +6,7 @@ export const CRM_MODULES = [
   { key: "quotations", label: "Quotations" },
   { key: "invoices", label: "Invoices" },
   { key: "projects", label: "Projects" },
+  { key: "careers", label: "Careers" },
   { key: "reports", label: "Reports" },
   { key: "team", label: "Team" },
 ] as const;
