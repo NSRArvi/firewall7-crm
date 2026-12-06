@@ -214,17 +214,43 @@ create table if not exists public.client_communications (
 );
 
 -- 3.5 Cybersecurity Services Catalog (Module 2.4)
-create table if not exists public.services (
+create table if not exists public.service_categories (
   id uuid primary key default gen_random_uuid(),
-  name text not null,
-  category text not null,
+  code text not null unique,
+  name text not null unique,
+  slug text not null unique,
   description text,
-  base_price numeric(12, 2) not null default 0,
-  billing_cycle text not null default 'one_time', -- 'one_time', 'monthly', 'annual'
+  sort_order integer not null default 0,
   is_active boolean not null default true,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
+
+create table if not exists public.services (
+  id uuid primary key default gen_random_uuid(),
+  name text not null,
+  slug text unique,
+  category text not null,
+  category_id uuid references public.service_categories(id) on delete set null,
+  description text,
+  base_price numeric(12, 2) not null default 0,
+  billing_cycle text not null default 'one_time', -- 'one_time', 'monthly', 'annual'
+  sort_order integer not null default 0,
+  is_active boolean not null default true,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+alter table public.services
+  add column if not exists slug text,
+  add column if not exists category_id uuid references public.service_categories(id) on delete set null,
+  add column if not exists sort_order integer not null default 0;
+
+create unique index if not exists services_slug_idx
+  on public.services (slug);
+
+create index if not exists services_category_id_idx
+  on public.services (category_id);
 
 -- 3.6 Quotations & Quotation Items (Module 2.5)
 create table if not exists public.quotations (
@@ -420,6 +446,7 @@ alter table public.lead_activities enable row level security;
 alter table public.clients enable row level security;
 alter table public.client_documents enable row level security;
 alter table public.client_communications enable row level security;
+alter table public.service_categories enable row level security;
 alter table public.services enable row level security;
 alter table public.quotations enable row level security;
 alter table public.quotation_items enable row level security;
@@ -521,6 +548,13 @@ create policy "Active team can manage client_communications"
   with check (public.is_active_user());
 
 -- Services
+drop policy if exists "Active team can manage service_categories" on public.service_categories;
+create policy "Active team can manage service_categories"
+  on public.service_categories for all
+  to authenticated
+  using (public.is_active_user())
+  with check (public.is_active_user());
+
 drop policy if exists "Active team can manage services" on public.services;
 create policy "Active team can manage services"
   on public.services for all
@@ -704,6 +738,82 @@ values
     }'::jsonb
   )
 on conflict (name) do nothing;
+
+-- 8.5 SEED SERVICE CATEGORIES & SERVICES CATALOG (Module 2.4)
+
+insert into public.service_categories (code, name, slug, sort_order)
+values
+  ('01', 'Cyber Strategy & Advisory',               'cyber-strategy-advisory',               1),
+  ('02', 'Cyber Exposure & Testing',                'cyber-exposure-testing',                2),
+  ('03', 'Managed Security Operations',             'managed-security-operations',           3),
+  ('04', 'Cloud, Network & Data Security',          'cloud-network-data-security',           4),
+  ('05', 'Digital Risk Protection',                 'digital-risk-protection',               5),
+  ('06', 'Incident Response & Digital Forensics',   'incident-response-digital-forensics',   6),
+  ('07', 'Application, Engineering & AI Security',  'application-engineering-ai-security',   7)
+on conflict (code) do update set
+  name = excluded.name,
+  slug = excluded.slug,
+  sort_order = excluded.sort_order,
+  updated_at = now();
+
+insert into public.services (name, slug, category, category_id, billing_cycle, sort_order)
+select
+  s.name,
+  s.slug,
+  c.name,
+  c.id,
+  s.billing_cycle,
+  s.sort_order
+from (
+  values
+    -- 01 Cyber Strategy & Advisory
+    ('01', 'Cyber Advisory & vCISO',                   'cyber-advisory-vciso',                   'monthly',  1),
+    ('01', 'Governance, Risk & Compliance',            'governance-risk-compliance',            'one_time', 2),
+    ('01', 'Essential Eight Resilience',               'essential-eight-resilience',               'one_time', 3),
+    ('01', 'Third-Party & Supply Chain Risk',          'third-party-supply-chain-risk',          'one_time', 4),
+
+    -- 02 Cyber Exposure & Testing
+    ('02', 'Cyber Exposure Management',                'cyber-exposure-management',                'monthly',  1),
+    ('02', 'Vulnerability Management',                 'vulnerability-management',                 'monthly',  2),
+    ('02', 'Compromise Assessment',                    'compromise-assessment',                    'one_time', 3),
+    ('02', 'Penetration Testing',                      'penetration-testing',                      'one_time', 4),
+    ('02', 'Red Team Assessments',                     'red-team-assessments',                     'one_time', 5),
+
+    -- 03 Managed Security Operations
+    ('03', 'Managed Detection & Response',             'managed-detection-response',             'monthly',  1),
+    ('03', 'Threat Intelligence & Hunting',            'threat-intelligence-hunting',            'monthly',  2),
+    ('03', 'Managed Endpoint & Device Security',       'managed-endpoint-device-security',       'monthly',  3),
+    ('03', 'Email & Collaboration Security',           'email-collaboration-security',           'monthly',  4),
+    ('03', 'Identity & Access Security',               'identity-access-security',               'monthly',  5),
+    ('03', 'Security Awareness & Phishing Training',   'security-awareness-phishing-training',   'annual',   6),
+
+    -- 04 Cloud, Network & Data Security
+    ('04', 'Managed Cloud Security',                   'managed-cloud-security',                   'monthly',  1),
+    ('04', 'Network & Secure Access Security',         'network-secure-access-security',         'monthly',  2),
+    ('04', 'DDoS & Edge Protection',                   'ddos-edge-protection',                   'monthly',  3),
+    ('04', 'Data & Database Security',                 'data-database-security',                 'monthly',  4),
+    ('04', 'Backup & Recovery Security',               'backup-recovery-security',               'monthly',  5),
+
+    -- 05 Digital Risk Protection
+    ('05', 'Brand & Digital Risk Monitoring',          'brand-digital-risk-monitoring',          'monthly',  1),
+    ('05', 'Executive Digital Protection',             'executive-digital-protection',             'monthly',  2),
+
+    -- 06 Incident Response & Digital Forensics
+    ('06', 'Incident Readiness & Response',            'incident-readiness-response',            'one_time', 1),
+    ('06', 'Digital Forensics & Investigation',        'digital-forensics-investigation',        'one_time', 2),
+
+    -- 07 Application, Engineering & AI Security
+    ('07', 'Application & API Security',               'application-api-security',               'one_time', 1),
+    ('07', 'Security Platform Engineering',            'security-platform-engineering',            'one_time', 2),
+    ('07', 'AI & Agentic Security',                    'ai-agentic-security',                    'one_time', 3)
+) as s(category_code, name, slug, billing_cycle, sort_order)
+join public.service_categories c on c.code = s.category_code
+on conflict (slug) do update set
+  name = excluded.name,
+  category = excluded.category,
+  category_id = excluded.category_id,
+  sort_order = excluded.sort_order,
+  updated_at = now();
 
 -- 9. SEED ADMIN ACCOUNT: admin@firewall7.com / @Firewall7
 

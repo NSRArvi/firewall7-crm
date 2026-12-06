@@ -45,15 +45,23 @@ export function CreateQuotationDialog({
   const updateQuotation = useUpdateQuotation();
 
   const { data: services = [] } = useQuery<
-    { id: string; name: string; base_price: number }[]
+    {
+      id: string;
+      name: string;
+      category: string | null;
+      base_price: number;
+      billing_cycle: string | null;
+    }[]
   >({
     queryKey: ["services-basic"],
     queryFn: async () => {
       const supabase = createClient();
       const { data } = await supabase
         .from("services")
-        .select("id, name, base_price")
+        .select("id, name, category, base_price, billing_cycle")
         .eq("is_active", true)
+        .order("category")
+        .order("sort_order")
         .order("name");
       return data ?? [];
     },
@@ -243,6 +251,7 @@ export function CreateQuotationDialog({
                         <SelectItem value="custom">Custom Line Item</SelectItem>
                         {services.map((s) => (
                           <SelectItem key={s.id} value={s.id}>
+                            {s.category ? `${s.category} — ` : ""}
                             {s.name} (${Number(s.base_price).toLocaleString()})
                           </SelectItem>
                         ))}
